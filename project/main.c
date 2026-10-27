@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <string.h>
+#include <stdlib.h>
 
 
 #include "system_init.h"
@@ -27,6 +28,42 @@ char string_B[] = "I am glad to see you! \r\n";
 
 uint32_t pwm = 100;
 #define PULSE_WIDTH 255
+
+// ----- PID ----///
+uint8_t PID_flag = 0;
+float T_set = 0.0f;
+float T_err = 0.0f;
+const float PID_Kp = 0.027f;
+const float PID_Kidt = 1.8E-5f; // Ki * dt
+float PID_P = 0.0f;
+float PID_I = 0.0f;
+#define INT_WINDOW 90.0f
+// ---------------///
+
+uint32_t calc_pwm(float Temp)
+{
+  float pwm_rel = 0.01f;
+  float err = 0.0f;
+  uint32_t pwm_ = 0;
+
+  err = T_set - Temp;
+  if (abs(err < INT_WINDOW))
+    PID_I = PID_I + PID_Kidt * err;
+  else PID_I = 0.0f;
+  PID_P = PID_Kp * err;
+  pwm_rel = PID_P + PID_I;
+  
+  if (pwm_rel > 0.98f)
+    pwm_rel = 0.98f;
+  else if (pwm_rel < 0.0f)
+    pwm_rel = 0.0f;
+  pwm_rel = pwm_rel * 255;
+  pwm_ = (uint8_t)pwm_rel;
+  if (pwm_ > 246) pwm_ = 246;
+  return pwm_;
+}
+
+// ---------------///
 
 volatile uint8_t received_byte = 0;
 
@@ -86,6 +123,7 @@ int main(void)
       if (current_temperature == -999.0f)
       {
         snprintf(tx_buffer, sizeof(tx_buffer), "ERROR: NO SENSOR\r\n");
+        current_temperature = 300;
       }
       else
       {
@@ -93,6 +131,9 @@ int main(void)
       }
       UART1_SendString(tx_buffer);
         
+      if (PID_flag == 1)
+        pwm = calc_pwm(current_temperature);
+      else PID_I = 0.0f;
       
       LL_GPIO_SetOutputPin(GPIOA, LL_GPIO_PIN_6);
       system_delay(pwm);
@@ -366,6 +407,14 @@ void check_command(DataBuf_t *mb)
     else if (strcmp((char*)mb->buffer, ":stop") == 0)
     {
         system_active = false;
+        pwm = 0;
+        PID_flag = 0;
+    }
+    
+    else if (strcmp((char*)mb->buffer, ":off") == 0)
+    {
+        pwm = 0;
+        PID_flag = 0;
     }
     
     
@@ -377,8 +426,22 @@ void check_command(DataBuf_t *mb)
         {
           if(parsed_val < 5)
             parsed_val = 5;
+          PID_flag = 0;
           pwm = parsed_val;
         }
+      }
+    }
+    
+    else if (strncmp((char*)mb->buffer, ":temp ", 6) == 0) 
+    {
+      if (sscanf((char*)mb->buffer, ":temp %ld", &parsed_val) == 1)  
+      {
+        if(parsed_val > 280)
+          parsed_val = 280;
+        else if(parsed_val < 45)
+          parsed_val = 45;
+       T_set = (float)parsed_val;
+       PID_flag = 1;    
       }
     }
 

@@ -115,7 +115,6 @@ Backup*
 # CUBEMX folder
 /CUBEMX/*
 !*.ioc
-.vscode/
 .idea/
 cmake-build-debug/
 .DS_Store
