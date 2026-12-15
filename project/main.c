@@ -33,16 +33,16 @@ uint32_t pwm = 100;
 uint8_t PID_flag = 0;
 float T_set = 0.0f;
 float T_err = 0.0f;
-const float PID_Kp = 0.027f;
-const float PID_Kidt = 1.8E-5f; // Ki * dt
+const float PID_Kp = 7.85f;
+const float PID_Kidt = 0.00477f; // Ki * dt
 float PID_P = 0.0f;
 float PID_I = 0.0f;
-#define INT_WINDOW 90.0f
+#define INT_WINDOW 100.0f
 // ---------------///
 
 uint32_t calc_pwm(float Temp)
 {
-  float pwm_rel = 0.01f;
+  float pwm_rel = 0.0f;
   float err = 0.0f;
   uint32_t pwm_ = 0;
 
@@ -53,13 +53,13 @@ uint32_t calc_pwm(float Temp)
   PID_P = PID_Kp * err;
   pwm_rel = PID_P + PID_I;
   
-  if (pwm_rel > 0.98f)
-    pwm_rel = 0.98f;
+  if (pwm_rel > 255.0f)
+    pwm_rel = 255.0f;
   else if (pwm_rel < 0.0f)
     pwm_rel = 0.0f;
-  pwm_rel = pwm_rel * 255;
-  pwm_ = (uint8_t)pwm_rel;
-  if (pwm_ > 246) pwm_ = 246;
+  //pwm_rel = pwm_rel * 255;
+  pwm_ = (uint32_t)pwm_rel;
+  if (pwm_ > PULSE_WIDTH) pwm_ = PULSE_WIDTH;
   return pwm_;
 }
 
@@ -146,6 +146,7 @@ int main(void)
       LL_GPIO_ResetOutputPin(GPIOA, LL_GPIO_PIN_6);
     }
   }
+  
     
 }
 
