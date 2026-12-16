@@ -33,11 +33,19 @@ uint32_t pwm = 100;
 uint8_t PID_flag = 0;
 float T_set = 0.0f;
 float T_err = 0.0f;
-const float PID_Kp = 7.85f;
-const float PID_Kidt = 0.00477f; // Ki * dt
+const float PID_Kp = 8.8f;
+const float PID_Kidt = 0.0025f; // Ki * dt
 float PID_P = 0.0f;
 float PID_I = 0.0f;
-#define INT_WINDOW 100.0f
+float PID_Imin = 0.0f;
+float MIN_I = 0.0f;
+float K0_rev = 0.51f;
+float Room_temp = 20.0f;
+#define INT_WINDOW 40.0f
+// ---------------///
+
+float Int_min(void);
+
 // ---------------///
 
 uint32_t calc_pwm(float Temp)
@@ -47,10 +55,16 @@ uint32_t calc_pwm(float Temp)
   uint32_t pwm_ = 0;
 
   err = T_set - Temp;
-  if (abs(err < INT_WINDOW))
+  // PID_I = Int_min();
+  if (err < INT_WINDOW)
+  {
     PID_I = PID_I + PID_Kidt * err;
-  else PID_I = 0.0f;
+    if (PID_I < PID_Imin)
+      PID_I = PID_Imin;
+  }
+  else PID_I = PID_Imin;
   PID_P = PID_Kp * err;
+  
   pwm_rel = PID_P + PID_I;
   
   if (pwm_rel > 255.0f)
@@ -61,6 +75,16 @@ uint32_t calc_pwm(float Temp)
   pwm_ = (uint32_t)pwm_rel;
   if (pwm_ > PULSE_WIDTH) pwm_ = PULSE_WIDTH;
   return pwm_;
+}
+
+// ---------------///
+
+float Int_min(void)
+{
+  float int_min = 0.0f;
+  int_min = K0_rev * (T_set - Room_temp);
+  if (int_min <= 0.0f) return 0.0f;
+  return int_min;
 }
 
 // ---------------///
@@ -401,21 +425,23 @@ void check_command(DataBuf_t *mb)
 
     if (strcmp((char*)mb->buffer, ":start") == 0)
     {
-        system_active = true;
+      PID_I = Int_min();
+      PID_Imin = PID_I;
+      system_active = true;
     }
     
 
     else if (strcmp((char*)mb->buffer, ":stop") == 0)
     {
-        system_active = false;
-        pwm = 0;
-        PID_flag = 0;
+      system_active = false;
+      pwm = 0;
+      PID_flag = 0;
     }
     
     else if (strcmp((char*)mb->buffer, ":off") == 0)
     {
-        pwm = 0;
-        PID_flag = 0;
+      pwm = 0;
+      PID_flag = 0;
     }
     
     
